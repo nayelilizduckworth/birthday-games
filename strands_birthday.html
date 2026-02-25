@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Who is Jeff? — Strands</title>
+
+<style>
+:root{
+  --bg:#f7f7f8;
+  --tile:#ffffff;
+  --border:#e0e0e2;
+  --text:#222;
+  --accent:#6a5acd;
+  --select:#5b53e6;
+  --solved:#2e7d32;
+  --error:#c62828;
+}
+
+*{box-sizing:border-box}
+
+body{
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+  background:var(--bg);
+  color:var(--text);
+  margin:0;
+  padding:20px;
+  text-align:center;
+}
+
+h1{
+  margin:6px 0 12px;
+  font-size:26px;
+  color:var(--accent);
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(8,1fr);
+  gap:8px;
+  width:min(720px,96%);
+  margin:10px auto;
+}
+
+.cell{
+  background:var(--tile);
+  border:2px solid var(--border);
+  height:64px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:800;
+  font-size:20px;
+  border-radius:8px;
+  cursor:pointer;
+  user-select:none;
+  transition:.1s;
+}
+
+.cell.selected{
+  background:var(--select);
+  color:white;
+}
+
+.cell.solved{
+  background:var(--solved);
+  color:white;
+  cursor:default;
+}
+
+.controls{
+  margin-top:14px;
+}
+
+button{
+  padding:10px 14px;
+  margin:4px;
+  border-radius:8px;
+  border:0;
+  background:var(--accent);
+  color:white;
+  font-weight:700;
+  cursor:pointer;
+}
+
+button.secondary{
+  background:#666;
+}
+
+#message{
+  margin-top:14px;
+  font-weight:800;
+  min-height:24px;
+}
+</style>
+</head>
+<body>
+
+<h1>Who is Jeff?</h1>
+
+<div class="grid" id="grid"></div>
+
+<div class="controls">
+  <button id="submitBtn">Submit</button>
+  <button id="clearBtn" class="secondary">Clear</button>
+</div>
+
+<div id="message"></div>
+
+<script>
+(() => {
+
+const ROWS = 6;
+const COLS = 8;
+
+/* Snake layout so words never overlap */
+const sequence = "POOKIESNOWSTRONGSTINKYKINDSEXYCHARMHUMBLEAMAZING".split('');
+
+const gridLetters = [];
+for(let r=0;r<ROWS;r++){
+  gridLetters[r] = new Array(COLS);
+}
+
+let idx = 0;
+for(let r=0;r<ROWS;r++){
+  if(r % 2 === 0){
+    for(let c=0;c<COLS;c++){
+      gridLetters[r][c] = sequence[idx++];
+    }
+  } else {
+    for(let c=COLS-1;c>=0;c--){
+      gridLetters[r][c] = sequence[idx++];
+    }
+  }
+}
+
+/* Hidden words (NOT displayed) */
+const targets = [
+  "POOKIESNOW",
+  "STRONG",
+  "STINKY",
+  "KIND",
+  "SEXY",
+  "CHARM",
+  "HUMBLE",
+  "AMAZING"
+];
+
+let solvedWords = new Set();
+let usedCells = new Set();
+let selection = [];
+
+const gridEl = document.getElementById("grid");
+const messageEl = document.getElementById("message");
+
+function key(r,c){ return r+"-"+c; }
+
+function buildGrid(){
+  gridEl.innerHTML="";
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const cell = document.createElement("div");
+      cell.className="cell";
+      cell.innerText = gridLetters[r][c];
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      cell.onclick = () => handleClick(r,c,cell);
+      gridEl.appendChild(cell);
+    }
+  }
+}
+
+function handleClick(r,c,cell){
+  if(usedCells.has(key(r,c))) return;
+
+  if(selection.length === 0){
+    select(cell,r,c);
+    return;
+  }
+
+  const last = selection[selection.length-1];
+  const dr = Math.abs(last.r - r);
+  const dc = Math.abs(last.c - c);
+
+  if(dr + dc !== 1){
+    flash("Select adjacent letters only.", true);
+    return;
+  }
+
+  if(selection.find(s => s.r===r && s.c===c)) return;
+
+  select(cell,r,c);
+}
+
+function select(cell,r,c){
+  selection.push({r,c,cell});
+  cell.classList.add("selected");
+}
+
+function clearSelection(){
+  selection.forEach(s => s.cell.classList.remove("selected"));
+  selection=[];
+}
+
+function submit(){
+  if(selection.length===0) return;
+
+  const word = selection.map(s => s.cell.innerText).join("");
+  const reversed = word.split("").reverse().join("");
+
+  const match = targets.find(t => 
+    !solvedWords.has(t) &&
+    (t === word || t === reversed)
+  );
+
+  if(match){
+    solvedWords.add(match);
+    selection.forEach(s => {
+      s.cell.classList.remove("selected");
+      s.cell.classList.add("solved");
+      usedCells.add(key(s.r,s.c));
+    });
+    flash("Nice!", false);
+    clearSelection();
+    checkWin();
+  } else {
+    flash("Not a correct word.", true);
+    clearSelection();
+  }
+}
+
+function flash(msg,isError){
+  messageEl.style.color = isError ? "var(--error)" : "var(--solved)";
+  messageEl.innerText = msg;
+  setTimeout(()=> messageEl.innerText="",2500);
+}
+
+function checkWin(){
+  if(solvedWords.size === targets.length){
+    messageEl.style.color="var(--solved)";
+    messageEl.innerText="🎉 You found them all!";
+    confetti();
+  }
+}
+
+function confetti(){
+  for(let i=0;i<30;i++){
+    const dot=document.createElement("div");
+    dot.style.position="fixed";
+    dot.style.width="8px";
+    dot.style.height="8px";
+    dot.style.borderRadius="50%";
+    dot.style.left=Math.random()*100+"%";
+    dot.style.top="0px";
+    dot.style.background=["#ff6b6b","#ffd166","#06d6a0","#4d96ff","#c084fc"][Math.floor(Math.random()*5)];
+    document.body.appendChild(dot);
+    dot.animate([
+      {transform:"translateY(0px)"},
+      {transform:"translateY(600px)"}
+    ],{duration:1500+Math.random()*800});
+    setTimeout(()=>dot.remove(),2500);
+  }
+}
+
+document.getElementById("submitBtn").onclick=submit;
+document.getElementById("clearBtn").onclick=clearSelection;
+
+buildGrid();
+
+})();
+</script>
+
+</body>
+</html>

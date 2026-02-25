@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connections – Birthday Edition</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f4f4;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+}
+
+h1 {
+    margin-bottom: 10px;
+}
+
+#mistakes {
+    margin-bottom: 20px;
+    font-weight: bold;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    max-width: 600px;
+    margin: auto;
+}
+
+.tile {
+    padding: 20px;
+    background: white;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+    font-weight: bold;
+    transition: 0.2s;
+    border: 2px solid #ddd;
+}
+
+.tile:hover {
+    background: #eee;
+}
+
+.selected {
+    background: #444;
+    color: white;
+}
+
+.correct {
+    color: white;
+}
+
+#message {
+    margin-top: 20px;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+button {
+    margin-top: 15px;
+    padding: 10px 20px;
+    font-size: 16px;
+    cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<h1>Connections</h1>
+<p>Find the 4 groups of 4.</p>
+<div id="mistakes">Mistakes remaining: 4</div>
+
+<div class="grid" id="grid"></div>
+
+<div id="message"></div>
+
+<script>
+const categories = [
+    {
+        name: "First syllable of streets you lived on",
+        color: "#f4c430",
+        words: ["Cross", "Mount", "Will", "Saxon"]
+    },
+    {
+        name: "Second half of your favorite songs",
+        color: "#4caf50",
+        words: ["Divide", "Texas", "Opera", "Luck"]
+    },
+    {
+        name: "Numbers in your favorite restaurants",
+        color: "#2196f3",
+        words: ["88", "101", "7", "16"]
+    },
+    {
+        name: "Things in your perfect day",
+        color: "#9c27b0",
+        words: ["Gym", "Game", "Me", "Food"]
+    }
+];
+
+let allWords = categories.flatMap(c => c.words);
+allWords.sort(() => Math.random() - 0.5);
+
+const grid = document.getElementById("grid");
+const message = document.getElementById("message");
+const mistakesDisplay = document.getElementById("mistakes");
+
+let selected = [];
+let solvedGroups = 0;
+let mistakes = 4;
+
+function render() {
+    grid.innerHTML = "";
+    allWords.forEach(word => {
+        const tile = document.createElement("div");
+        tile.className = "tile";
+        tile.innerText = word;
+        tile.onclick = () => selectTile(tile, word);
+        grid.appendChild(tile);
+    });
+}
+
+function selectTile(tile, word) {
+    if (tile.classList.contains("correct")) return;
+
+    if (tile.classList.contains("selected")) {
+        tile.classList.remove("selected");
+        selected = selected.filter(w => w !== word);
+    } else {
+        if (selected.length < 4) {
+            tile.classList.add("selected");
+            selected.push(word);
+        }
+    }
+
+    if (selected.length === 4) {
+        checkGroup();
+    }
+}
+
+function checkGroup() {
+    let correctCategory = categories.find(cat =>
+        cat.words.every(word => selected.includes(word))
+    );
+
+    if (correctCategory) {
+        document.querySelectorAll(".tile").forEach(tile => {
+            if (correctCategory.words.includes(tile.innerText)) {
+                tile.style.background = correctCategory.color;
+                tile.classList.add("correct");
+                tile.classList.remove("selected");
+            }
+        });
+
+        message.innerText = "Correct! " + correctCategory.name;
+        solvedGroups++;
+        selected = [];
+
+        if (solvedGroups === 4) {
+            message.innerText = "🎉 You solved them all!";
+        }
+    } else {
+        mistakes--;
+        mistakesDisplay.innerText = "Mistakes remaining: " + mistakes;
+        message.innerText = "Not quite. Try again.";
+        document.querySelectorAll(".selected").forEach(t => t.classList.remove("selected"));
+        selected = [];
+
+        if (mistakes === 0) {
+            message.innerText = "Game Over 💔";
+            document.querySelectorAll(".tile").forEach(tile => {
+                tile.onclick = null;
+            });
+        }
+    }
+}
+
+render();
+</script>
+
+</body>
+</html>
